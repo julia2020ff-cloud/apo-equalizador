@@ -110,6 +110,18 @@ footer .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow
 #texto .bx{background:#f0f0f0;border:1px solid #777;max-width:560px;margin:0 auto;height:100%;display:flex;flex-direction:column;padding:6px;gap:5px}
 #texto textarea{flex:1;width:100%;font:11.5px/1.35 Consolas,Menlo,monospace;border:1px solid #8a8a8a;background:#fff;padding:5px;resize:none;white-space:pre}
 #texto .tr{display:flex;gap:4px;flex-wrap:wrap}
+.epwr svg{width:19px;height:19px;display:block;margin:0 auto;pointer-events:none}
+.epnc{width:18px;height:18px;padding:0;border:1px solid #9a9a9a;background:#f5f5f5;border-radius:2px;cursor:pointer;display:flex;align-items:center;justify-content:center;align-self:center;margin-left:3px}
+.epnc svg{width:13px;height:13px;display:block}
+.tbtn svg{width:14px;height:14px;vertical-align:-2px}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.40);display:none;z-index:80;align-items:center;justify-content:center;padding:14px}
+#dlg .dbx{background:#f0f0f0;border:1px solid #6f6f6f;border-radius:3px;min-width:270px;max-width:420px;width:100%;max-height:90%;display:flex;flex-direction:column;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+#dlg .dhd{background:#fff;border-bottom:1px solid #b5b5b5;padding:5px 8px;font-size:11.5px;font-weight:600}
+#dlg .dbody{padding:8px;overflow:auto;font-size:11px}
+#dlg .dbtns{display:flex;justify-content:flex-end;gap:5px;padding:6px 8px;border-top:1px solid #c4c4c4;background:#ececec}
+.dgrid{display:flex;flex-direction:column;gap:6px}
+.dline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dline input[type=number]{width:96px}
 </style>
 </head>
 <body>
@@ -118,7 +130,7 @@ footer .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow
   <div class="toolbar">
     <label class="chk"><input type="checkbox" id="instant" checked> Instant mode</label>
     <span class="dev">Device: <select id="dev"><option>SANTIX microphone (48 kHz)</option></select></span>
-    <button class="tbtn" id="btnSave" title="salvar / enviar">\uD83D\uDCBE</button>
+    <button class="tbtn" id="btnSave" title="salvar / enviar">Salvar</button>
     <button class="tbtn" id="btnText">config.txt (texto)</button>
     <span class="grow"></span>
     <span class="pill" id="conn">modo PC</span>
@@ -188,6 +200,17 @@ footer .grow{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow
 </div>
 
 <div id="addMenu"></div>
+
+<div id="dlg">
+  <div class="dbx">
+    <div class="dhd" id="dTitle">Filtro</div>
+    <div class="dbody" id="dBody"></div>
+    <div class="dbtns">
+      <button class="tbtn" id="dOk">OK</button>
+      <button class="tbtn" id="dCancel">Cancelar</button>
+    </div>
+  </div>
+</div>
 
 <div id="texto">
   <div class="bx">
@@ -474,6 +497,119 @@ var els = {
 };
 function setStatus(m){ els.st.textContent = m; }
 
+/* ================= icones SVG + dialogo de edicao ================= */
+var SVG_POWER = '<svg viewBox="0 0 24 24"><path d="M12 3.5v8.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M7.2 6.6a7.6 7.6 0 1 0 9.6 0" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>';
+var SVG_PENCIL = '<svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z" fill="#e8b923" stroke="#8a6d0c" stroke-width="1.3"/><path d="M14.5 6l3.5 3.5" stroke="#8a6d0c" stroke-width="1.2"/></svg>';
+var SVG_SAVE = '<svg viewBox="0 0 24 24"><path d="M4 4h13l3 3v13H4z" fill="#3b78c3" stroke="#1f4f8a" stroke-width="1.2"/><rect x="7" y="4" width="8" height="5" fill="#fff"/><rect x="7" y="13" width="10" height="7" fill="#dfe8f5"/></svg>';
+
+var dlgs = { onOk: null };
+function showDlg(title, bodyNode, onOk){
+  $("dTitle").textContent = title;
+  var b = $("dBody");
+  b.innerHTML = "";
+  b.appendChild(bodyNode);
+  dlgs.onOk = onOk;
+  $("dlg").style.display = "flex";
+}
+function closeDlg(){
+  $("dlg").style.display = "none";
+  dlgs.onOk = null;
+}
+function openPreampEdit(){
+  var box = document.createElement("div"); box.className = "dgrid";
+  var l1 = document.createElement("div"); l1.className = "dline";
+  var sp = document.createElement("span"); sp.textContent = "Preamplification (dB):";
+  var inp = document.createElement("input"); inp.type = "number"; inp.className = "fnum";
+  inp.step = "0.1"; inp.min = "-24"; inp.max = "12"; inp.value = fmt(S.hasPreamp ? S.preamp : 0, 2);
+  l1.appendChild(sp); l1.appendChild(inp);
+  box.appendChild(l1);
+  showDlg("Preamp", box, function(){
+    S.hasPreamp = true; S.preampOn = true;
+    S.preamp = clamp(inp.value, -24, 12);
+    changed(true);
+  });
+}
+function openFilterEdit(idx, isNew, def){
+  var f = isNew ? def : S.filters[idx];
+  if (!f) return;
+  var work = { on: f.on, type: f.type, fc: f.fc, gain: f.gain, q: f.q };
+  var box = document.createElement("div"); box.className = "dgrid";
+  function dline(lbl, el){
+    var d = document.createElement("div"); d.className = "dline";
+    var s = document.createElement("span"); s.textContent = lbl;
+    d.appendChild(s); d.appendChild(el);
+    box.appendChild(d);
+  }
+  var sy = document.createElement("select"); sy.className = "fsel";
+  for (var k=0;k<FTYPES.length;k++){
+    var o = document.createElement("option"); o.textContent = FTYPES[k]; sy.appendChild(o);
+  }
+  sy.value = FTYPES.indexOf(work.type) >= 0 ? work.type : "PK";
+  dline("Type:", sy);
+  var fi = document.createElement("input"); fi.type = "number"; fi.className = "fnum";
+  fi.min = "10"; fi.max = "22000"; fi.step = "1"; fi.value = fmt(work.fc, 0);
+  dline("Frequency (Hz):", fi);
+  var gi = document.createElement("input"); gi.type = "number"; gi.className = "fnum";
+  gi.min = "-30"; gi.max = "30"; gi.step = "0.5"; gi.value = fmt(work.gain, 2);
+  dline("Gain (dB):", gi);
+  var qi = document.createElement("input"); qi.type = "number"; qi.className = "fnum";
+  qi.min = "0.05"; qi.max = "30"; qi.step = "0.01"; qi.value = fmt(work.q, 2);
+  dline("Q:", qi);
+  function syncGain(){
+    var t = sy.value;
+    gi.disabled = !(t==="PK" || t==="LS" || t==="HS");
+  }
+  sy.addEventListener("change", syncGain);
+  syncGain();
+  showDlg(isNew ? "Parametric filter" : "Filter " + (idx+1), box, function(){
+    work.type = sy.value;
+    work.fc = clamp(fi.value, 10, 22000);
+    work.gain = clamp(gi.value, -30, 30);
+    work.q = clamp(qi.value, 0.05, 30);
+    if (isNew){
+      if (S.filters.length >= MAXB) return;
+      S.filters.push(work);
+      S.sel = S.filters.length-1;
+    } else {
+      S.filters[idx] = work;
+    }
+    renderRows(); renderEqChips(); redraw(); pushSoon();
+  });
+}
+function openGeqEdit(mode){
+  var isNew = !S.geq;
+  var cur = isNew ? mode : (S.geq.mode || "15");
+  var box = document.createElement("div"); box.className = "dgrid";
+  var line = document.createElement("div"); line.className = "dline";
+  var lb = document.createElement("span"); lb.textContent = "Bands:";
+  var sel = document.createElement("select"); sel.className = "fsel";
+  var os = [["15","15-band"],["31","31-band"],["var","variable"]];
+  for (var i=0;i<os.length;i++){
+    var o = document.createElement("option"); o.value = os[i][0]; o.textContent = os[i][1];
+    sel.appendChild(o);
+  }
+  sel.value = cur;
+  line.appendChild(lb); line.appendChild(sel);
+  box.appendChild(line);
+  var hint = document.createElement("div"); hint.className = "flt"; hint.style.color = "#555";
+  hint.textContent = "15-band/31-band usam frequencias fixas; variable deixa editar as frequencias na tabela.";
+  box.appendChild(hint);
+  showDlg(isNew ? "Graphic equalizer" : "Graphic EQ", box, function(){
+    var md = sel.value;
+    if (isNew || !S.geq || md !== S.geq.mode){
+      if (md === "31"){
+        S.geq = { on:true, mode:"31", freqs:GEQF["31"].slice(), gains:zeros(31) };
+      } else if (md === "var"){
+        var keep = (S.geq && S.geq.mode === "var");
+        S.geq = { on:true, mode:"var", freqs: keep ? S.geq.freqs.slice() : [100,1000,5000], gains: keep ? S.geq.gains.slice() : [0,0,0] };
+      } else {
+        S.geq = { on:true, mode:"15", freqs:GEQF["15"].slice(), gains:zeros(15) };
+      }
+    }
+    renderRows(); renderEqChips(); redraw(); pushSoon();
+  });
+}
+
 /* ================= ponte: envio ================= */
 var pushT = 0, dirty = false;
 function saveLocal(){
@@ -574,9 +710,12 @@ function preampRow(n){
   var bm = document.createElement("button"); bm.className = "ebtn del"; bm.textContent = "\u2212";
   bm.addEventListener("click", function(){ S.hasPreamp = false; closeAddMenu(); changed(true); });
   pm.appendChild(bp); pm.appendChild(bm); ctl.appendChild(pm);
-  var pw = document.createElement("button"); pw.className = "epwr" + (S.preampOn?" on":""); pw.textContent = "\u23FB";
+  var pw = document.createElement("button"); pw.className = "epwr" + (S.preampOn?" on":""); pw.innerHTML = SVG_POWER;
   pw.addEventListener("click", function(){ S.preampOn = !S.preampOn; pw.className = "epwr" + (S.preampOn?" on":""); changed(false); });
   ctl.appendChild(pw);
+  var pc = document.createElement("button"); pc.className = "epnc"; pc.title = "editar"; pc.innerHTML = SVG_PENCIL;
+  pc.addEventListener("click", function(){ openPreampEdit(); });
+  ctl.appendChild(pc);
   r.appendChild(ctl);
 
   var body = document.createElement("div"); body.className = "ebody";
@@ -626,9 +765,12 @@ function filterRow(i, n){
     closeAddMenu(); changed(true);
   });
   pm.appendChild(bp); pm.appendChild(bm); ctl.appendChild(pm);
-  var pw = document.createElement("button"); pw.className = "epwr" + (f.on?" on":""); pw.textContent = "\u23FB";
+  var pw = document.createElement("button"); pw.className = "epwr" + (f.on?" on":""); pw.innerHTML = SVG_POWER;
   pw.addEventListener("click", function(){ f.on = !f.on; pw.className = "epwr" + (f.on?" on":""); changed(false); });
   ctl.appendChild(pw);
+  var pc = document.createElement("button"); pc.className = "epnc"; pc.title = "editar"; pc.innerHTML = SVG_PENCIL;
+  pc.addEventListener("click", function(){ openFilterEdit(i, false); });
+  ctl.appendChild(pc);
   r.appendChild(ctl);
 
   var body = document.createElement("div"); body.className = "ebody";
@@ -676,9 +818,12 @@ function geqRow(n){
   var bm = document.createElement("button"); bm.className = "ebtn del"; bm.textContent = "\u2212";
   bm.addEventListener("click", function(){ S.geq = null; closeAddMenu(); changed(true); });
   pm.appendChild(bp); pm.appendChild(bm); ctl.appendChild(pm);
-  var pw = document.createElement("button"); pw.className = "epwr" + (g.on?" on":""); pw.textContent = "\u23FB";
+  var pw = document.createElement("button"); pw.className = "epwr" + (g.on?" on":""); pw.innerHTML = SVG_POWER;
   pw.addEventListener("click", function(){ g.on = !g.on; pw.className = "epwr" + (g.on?" on":""); changed(false); });
   ctl.appendChild(pw);
+  var pc = document.createElement("button"); pc.className = "epnc"; pc.title = "editar"; pc.innerHTML = SVG_PENCIL;
+  pc.addEventListener("click", function(){ openGeqEdit(g.mode); });
+  ctl.appendChild(pc);
   r.appendChild(ctl);
 
   var body = document.createElement("div"); body.className = "ebody";
@@ -1105,20 +1250,13 @@ function openAddMenu(anchor){
 }
 function closeAddMenu(){ els.addMenu.style.display = "none"; }
 function addFromMenu(id){
-  if (id === "preamp"){
-    S.hasPreamp = true; S.preampOn = true;
-    changed(true); return;
-  }
+  if (id === "preamp"){ openPreampEdit(); return; }
   if (id === "g15" || id === "g31" || id === "gvar"){
-    if (id === "g15") S.geq = { on:true, mode:"15", freqs:GEQF["15"].slice(), gains:zeros(15) };
-    else if (id === "g31") S.geq = { on:true, mode:"31", freqs:GEQF["31"].slice(), gains:zeros(31) };
-    else S.geq = { on:true, mode:"var", freqs:[100,1000,5000], gains:[0,0,0] };
-    changed(true); return;
+    openGeqEdit(id === "g15" ? "15" : (id === "g31" ? "31" : "var"));
+    return;
   }
   if (S.filters.length >= MAXB){ setStatus("limite de " + MAXB + " bandas"); return; }
-  S.filters.push({ on:true, type:id, fc:1000, gain:0, q:defQ(id) });
-  S.sel = S.filters.length-1;
-  changed(true);
+  openFilterEdit(-1, true, { on:true, type:id, fc:1000, gain:0, q:defQ(id) });
 }
 
 /* ================= montar linhas ================= */
@@ -1256,6 +1394,14 @@ function boot(){
     setStatus(on ? "APO EQUALIZADOR LIGADO" : "APO EQUALIZADOR DESLIGADO");
   });
   $("btnSave").addEventListener("click", function(){ pushNow(); setStatus("salvo" + (BR ? " e enviado ao painel" : "")); });
+  $("btnSave").innerHTML = SVG_SAVE + " Salvar";
+  $("dOk").addEventListener("click", function(){
+    var fn = dlgs.onOk;
+    if (fn){ try { fn(); } catch(e){} }
+    closeDlg();
+  });
+  $("dCancel").addEventListener("click", closeDlg);
+  $("dlg").addEventListener("click", function(ev){ if (ev.target === this) closeDlg(); });
   $("btnClose").addEventListener("click", function(){ if (BR && BR.close){ try { BR.close(); } catch(e){} } });
   $("btnText").addEventListener("click", openTexto);
   $("tFechar").addEventListener("click", closeTexto);
