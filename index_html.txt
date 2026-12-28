@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>APO EQUALIZADOR — SANTIX</title>
+<style>
+:root{
+  --bg:#0e0f12; --panel:#17191e; --panel2:#1f2229; --line:#2c3038;
+  --tx:#e8eaee; --tx2:#9aa3b2; --acc:#38bdf8; --acc2:#f59e0b; --ok:#22c55e; --bad:#ef4444;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);
+  font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%;max-width:520px;margin:0 auto}
+header{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:13px;margin:0;font-weight:700;letter-spacing:.4px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:10px;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:var(--tx2);white-space:nowrap}
+.pill.ok{color:var(--ok);border-color:rgba(34,197,94,.4)}
+.pill.off{color:var(--tx2)}
+.sw{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.sw i{width:38px;height:20px;border-radius:99px;background:#333a46;position:relative;transition:.15s;display:inline-block}
+.sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#cfd6e2;transition:.15s}
+.sw.on i{background:var(--ok)}
+.sw.on i::after{left:20px;background:#fff}
+nav{display:flex;background:var(--panel);border-bottom:1px solid var(--line)}
+nav button{flex:1;background:none;border:0;color:var(--tx2);padding:9px 4px;font-size:12px;font-weight:700;letter-spacing:.3px;cursor:pointer;border-bottom:2px solid transparent}
+nav button.sel{color:var(--tx);border-bottom-color:var(--acc)}
+main{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:8px}
+.pg{display:none;flex-direction:column;gap:8px}
+.pg.sel{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px}
+.row{display:flex;align-items:center;gap:6px}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+label.sm{font-size:10px;color:var(--tx2);display:block;margin-bottom:2px}
+input[type=number],select,textarea{background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:5px 6px;font:12px/1.3 ui-monospace,Menlo,Consolas,monospace;outline:none}
+input[type=number]{width:72px}
+input[type=range]{width:100%;accent-color:var(--acc);height:22px}
+textarea{width:100%;min-height:170px;resize:vertical;white-space:pre;overflow:auto}
+button.b{background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:11px;font-weight:700;cursor:pointer}
+button.b:active{background:#2a2f39}
+button.b.pri{background:#0b3a55;border-color:#1e6a96;color:#bfe6ff}
+button.b.warn{background:#4a1a1a;border-color:#7f2d2d;color:#ffcccc}
+button.b.on{background:#0e3d22;border-color:#1f7a45;color:#b9f7d1}
+canvas{width:100%;display:block;border-radius:8px;background:#0b0d11;border:1px solid var(--line);touch-action:none}
+.chips{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:0 0 auto;font-size:10px;padding:3px 7px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);color:var(--tx2);cursor:pointer}
+.chip.sel{border-color:var(--acc);color:var(--tx)}
+.chip.off{opacity:.45;text-decoration:line-through}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.pbtn{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 8px;text-align:left;cursor:pointer;color:var(--tx)}
+.pbtn b{display:block;font-size:12px}
+.pbtn span{font-size:10px;color:var(--tx2)}
+footer{padding:5px 10px;font-size:10px;color:var(--tx2);background:var(--panel);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center}
+footer span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini{font-size:10px;color:var(--tx2)}
+.badge{font-size:10px;color:var(--acc2)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>APO EQUALIZADOR <span style="color:var(--tx2);font-weight:400">— SANTIX</span></h1>
+    <span id="conn" class="pill off">modo PC</span>
+    <span id="sw" class="sw" title="Ligar/desligar no painel"><i></i><span id="swlbl" class="mini">OFF</span></span>
+  </header>
+  <nav>
+    <button id="t_pc" class="sel" data-tab="pc">PC</button>
+    <button id="t_eq" data-tab="eq">EQ</button>
+    <button id="t_pre" data-tab="pre">PRESETS</button>
+  </nav>
+  <main>
+    <!-- ================= PC TAB ================= -->
+    <section id="pg_pc" class="pg sel">
+      <div class="card">
+        <div class="row">
+          <div class="grow">
+            <label class="sm">config.txt — EqualizerAPO (Windows) / mesmo formato no painel</label>
+            <div class="mini">Preamp, Filter (PK/LS/HS/LP/HP/BP/NO/LSC/HSC) e GraphicEQ.</div>
+          </div>
+        </div>
+        <div style="height:6px"></div>
+        <textarea id="cfg" spellcheck="false" placeholder="Preamp: -3.0 dB
+Filter 1: ON PK Fc 105 Hz Gain 4.0 dB Q 1.41
+Filter 2: ON LS Fc 100 Hz Gain 2.5 dB
+Filter 3: ON HS Fc 8000 Hz Gain 2.0 dB"></textarea>
+        <div style="height:6px"></div>
+        <div class="row wrap">
+          <button class="b pri" id="btnApply">Aplicar no painel</button>
+          <button class="b" id="btnParse">Ler texto → EQ</button>
+          <button class="b" id="btnImport">Importar .txt</button>
+          <button class="b" id="btnExport">Baixar config.txt</button>
+          <button class="b" id="btnCopy">Copiar</button>
+          <input type="file" id="fileIn" accept=".txt,.apo,text/plain" style="display:none">
+        </div>
+        <div class="mini" id="pcmsg" style="margin-top:6px">O mesmo arquivo config.txt do pc funciona aqui e no EqualizerAPO.</div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <label class="sm" style="margin:0">Filtros lidos do texto</label>
+          <span class="mini" id="cnt">0 filtros</span>
+        </div>
+        <div id="views" style="margin-top:6px;display:flex;flex-direction:column;gap:4px"></div>
+      </div>
+    </section>
+
+    <!-- ================= EQ TAB ================= -->
+    <section id="pg_eq" class="pg">
+      <div class="card" style="padding:4px">
+        <canvas id="graph" width="480" height="230"></canvas>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <label class="sm" style="margin:0">Preamp</label>
+          <span class="mini" id="preLbl">0.0 dB</span>
+        </div>
+        <input type="range" id="pre" min="-24" max="12" step="0.5" value="0">
+      </div>
+      <div class="card">
+        <div class="chips" id="chips"></div>
+        <div style="height:6px"></div>
+        <div class="grid2">
+          <div><label class="sm">Tipo</label>
+            <select id="fType" style="width:100%">
+              <option>PK</option><option>LS</option><option>HS</option>
+              <option>LP</option><option>HP</option><option>BP</option>
+              <option>NO</option><option>LSC</option><option>HSC</option>
+            </select></div>
+          <div><label class="sm">Freq (Hz)</label><input type="number" id="fFc" min="10" max="22000" step="1"></div>
+          <div><label class="sm">Ganho (dB)</label><input type="number" id="fGain" min="-24" max="24" step="0.5"></div>
+          <div><label class="sm">Q</label><input type="number" id="fQ" min="0.1" max="30" step="0.01"></div>
+        </div>
+        <div style="height:6px"></div>
+        <div class="row wrap">
+          <button class="b on" id="fOn">ON</button>
+          <button class="b pri" id="fAdd">+ Filtro</button>
+          <button class="b warn" id="fDel">Apagar</button>
+          <span class="mini grow" style="text-align:right">arraste os pontos no gráfico</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PRESETS ================= -->
+    <section id="pg_pre" class="pg">
+      <div class="grid2" id="presets"></div>
+    </section>
+  </main>
+  <footer>
+    <span id="st" class="grow">pronto</span>
+    <button class="b" id="btnClose" style="padding:3px 8px">FECHAR</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var BR = null;
+try { BR = window.SantixApo || null; } catch(e){ BR = null; }
+
+var TYPES = ["PK","LS","HS","LP","HP","BP","NO","LSC","HSC"];
+var FS = 48000;
+
+var S = { preamp: 0, filters: [], tab: "pc", sel: 0 };
+
+/* ---------------- util ---------------- */
+function clamp(v,a,b){ v=+v; if(isNaN(v)) v=0; return v<a?a:(v>b?b:v); }
+function fmt(v,d){ v=+v; if(isNaN(v)) v=0; var s=v.toFixed(d==null?1:d); return s.replace(/\.0+$/,"").replace(/(\.\d*?)0+$/,"$1"); }
+function num(tok){
+  if(tok==null) return NaN;
+  var m = String(tok).replace(",",".").match(/[+-]?\d+(\.\d+)?/);
+  return m ? parseFloat(m[0]) : NaN;
+}
+function normType(t){
+  t = String(t||"").toUpperCase();
+  if(t==="PEAK"||t==="PEAKING") return "PK";
+  if(t==="LOWPASS") return "LP";
+  if(t==="HIGHPASS") return "HP";
+  if(t==="BANDPASS") return "BP";
+  if(t==="NOTCH") return "NO";
+  if(t==="LOWPASSQ") return "LPQ";
+  if(t==="HIGHPASSQ") return "HPQ";
+  if(t==="LOWPASS_Q") return "LPQ";
+  if(t==="HIGHPASS_Q") return "HPQ";
+  if(TYPES.indexOf(t)>=0) return t;
+  if(t==="LPQ"||t==="HPQ") return t;
+  return null;
+}
+function defQ(type){
+  if(type==="PK") return 1.0;
+  if(type==="BP"||type==="NO") return 2.0;
+  return 0.7071;
+}
+
+/* ---------------- parse config.txt ---------------- */
+function parseConfig(text){
+  var preamp = 0, filters = [];
+  if(!text) return {preamp:0, filters:[]};
+  var lines = String(text).split(/\r?\n/);
+  for(var i=0;i<lines.length;i++){
+    if(filters.length>=24) break;
+    var ln = lines[i].split("#")[0].trim();
+    if(!ln) continue;
+    var low = ln.toLowerCase();
+    if(/^preamp\b/.test(low)){
+      var p = num(ln.split(":")[1]);
+      if(!isNaN(p)) preamp = clamp(p,-40,40);
+      continue;
+    }
+    if(/^graphiceq\b/.test(low)){
+      var body = ln.substring(ln.indexOf(":")+1);
+      var pts = body.split(";"), tmp = [];
+      for(var k=0;k<pts.length;k++){
+        var kv = pts[k].trim().split(/\s+/);
+        if(kv.length<2) continue;
+        var f = num(kv[0]), g = num(kv[1]);
+        if(isNaN(f)||isNaN(g)||f<=0) continue;
+        tmp.push({on:true, type:"PK", fc:clamp(f,10,22000), gain:clamp(g,-30,30), q:1.41});
+      }
+      for(var k2=0;k2<tmp.length;k2++){
+        var ratio = 0;
+        if(k2+1<tmp.length) ratio = tmp[k2+1].fc/tmp[k2].fc;
+        else if(k2>0) ratio = tmp[k2].fc/tmp[k2-1].fc;
+        if(ratio>1.01){
+          var bw = Math.log(ratio)/Math.LN2, r = Math.pow(2,bw);
+          tmp[k2].q = clamp(Math.sqrt(r)/Math.max(0.0001,r-1),0.5,12);
+        }
+      }
+      for(var t=0;t<tmp.length && filters.length<24;t++) filters.push(tmp[t]);
+      continue;
+    }
+    if(/^filter\b/.test(low)){
+      var rest = ln.substring(ln.indexOf(":")+1).trim();
+      var toks = rest.split(/\s+/);
+      if(toks.length<2) continue;
+      var on = false, idx = 0;
+      if(toks[0].toLowerCase()==="on"){ on=true; idx=1; }
+      else if(toks[0].toLowerCase()==="off"){ on=false; idx=1; }
+      else continue;
+      var tp = idx<toks.length ? normType(toks[idx]) : null;
+      if(!tp) continue;
+      idx++;
+      var isQ = (tp==="LPQ"||tp==="HPQ");
+      if(isQ) tp = (tp==="LPQ") ? "LP" : "HP";
+      var fc=NaN, gain=0, q=NaN, bwOct=NaN;
+      for(var j=idx;j<toks.length;j++){
+        var w = toks[j].toLowerCase();
+        if(w==="fc" && j+1<toks.length){ fc=num(toks[j+1]); j++; if(j+1<toks.length && /^hz$/i.test(toks[j+1])) j++; }
+        else if(w==="gain" && j+1<toks.length){ gain=num(toks[j+1]); j++; if(j+1<toks.length && /^db$/i.test(toks[j+1])) j++; }
+        else if(w==="q" && j+1<toks.length){ q=num(toks[j+1]); j++; }
+        else if((w==="bw"||w==="bandwidth") && j+2<toks.length && toks[j+1].toLowerCase()==="oct"){ bwOct=num(toks[j+2]); j+=2; }
+      }
+      if(isNaN(fc) || fc<=0) continue;
+      if(isNaN(q)){
+        if(!isNaN(bwOct)&&bwOct>0){ var r2=Math.pow(2,bwOct); q=Math.sqrt(r2)/Math.max(0.0001,r2-1); }
+        else q = defQ(tp);
+      }
+      if(isNaN(gain)) gain = 0;
+      filters.push({on:on, type:tp, fc:clamp(fc,10,22000), gain:clamp(gain,-30,30), q:clamp(q,0.1,30)});
+    }
+  }
+  return {preamp:preamp, filters:filters};
+}
+
+/* ---------------- build config.txt ---------------- */
+function buildConfig(){
+  var out = ["Preamp: " + fmt(S.preamp,1) + " dB"];
+  var n = 0;
+  for(var i=0;i<S.filters.length && n<24;i++){
+    var f = S.filters[i];
+    n++;
+    var t = f.type;
+    var line = "Filter " + n + ": " + (f.on?"ON":"OFF") + " ";
+    var q = clamp(f.q,0.1,30);
+    if(t==="PK") line += "PK Fc " + fmt(f.fc,0) + " Hz Gain " + fmt(f.gain,1) + " dB Q " + fmt(q,2);
+    else if(t==="LS") line += (Math.abs(q-0.7071)<0.02 ? "LS" : "LSC") + " Fc " + fmt(f.fc,0) + " Hz Gain " + fmt(f.gain,1) + " dB" + (Math.abs(q-0.7071)<0.02 ? "" : " Q " + fmt(q,2));
+    else if(t==="HS") line += (Math.abs(q-0.7071)<0.02 ? "HS" : "HSC") + " Fc " + fmt(f.fc,0) + " Hz Gain " + fmt(f.gain,1) + " dB" + (Math.abs(q-0.7071)<0.02 ? "" : " Q " + fmt(q,2));
+    else if(t==="LP") line += (Math.abs(q-0.7071)<0.02 ? "LP" : "LPQ") + " Fc " + fmt(f.fc,0) + " Hz" + (Math.abs(q-0.7071)<0.02 ? "" : " Q " + fmt(q,2));
+    else if(t==="HP") line += (Math.abs(q-0.7071)<0.02 ? "HP" : "HPQ") + " Fc " + fmt(f.fc,0) + " Hz" + (Math.abs(q-0.7071)<0.02 ? "" : " Q " + fmt(q,2));
+    else if(t==="BP"||t==="NO") line += t + " Fc " + fmt(f.fc,0) + " Hz Q " + fmt(q,2);
+    else if(t==="LSC"||t==="HSC") line += t + " Fc " + fmt(f.fc,0) + " Hz Gain " + fmt(f.gain,1) + " dB Q " + fmt(q,2);
+    else line += "PK Fc " + fmt(f.fc,0) + " Hz Gain " + fmt(f.gain,1) + " dB Q 1";
+    out.push(line);
+  }
+  return out.join("\n") + "\n";
+}
+
+/* ---------------- DSP response (biquad RBJ) ---------------- */
+function coeffs(type, fc, q, gainDb){
+  var A = Math.pow(10, gainDb/40);
+  var w0 = 2*Math.PI*Math.min(Math.max(fc,10), FS*0.45)/FS;
+  var cs = Math.cos(w0), sn = Math.sin(w0);
+  var alpha = sn/(2*Math.max(q,0.05));
+  var b0,b1,b2,a0,a1,a2;
+  if(type==="PK"){
+    b0=1+alpha*A; b1=-2*cs; b2=1-alpha*A;
+    a0=1+alpha/A; a1=-2*cs; a2=1-alpha/A;
+  } else if(type==="LS"||type==="LSC"){
+    var sq = 2*Math.sqrt(A)*alpha;
+    b0=A*((A+1)-(A-1)*cs+sq); b1=2*A*((A-1)-(A+1)*cs); b2=A*((A+1)-(A-1)*cs-sq);
+    a0=(A+1)+(A-1)*cs+sq; a1=-2*((A-1)+(A+1)*cs); a2=(A+1)+(A-1)*cs-sq;
+  } else if(type==="HS"||type==="HSC"){
+    var sq2 = 2*Math.sqrt(A)*alpha;
+    b0=A*((A+1)+(A-1)*cs+sq2); b1=-2*A*((A-1)+(A+1)*cs); b2=A*((A+1)+(A-1)*cs-sq2);
+    a0=(A+1)-(A-1)*cs+sq2; a1=2*((A-1)-(A+1)*cs); a2=(A+1)-(A-1)*cs-sq2;
+  } else if(type==="LP"){
+    b0=(1-cs)/2; b1=1-cs; b2=(1-cs)/2;
+    a0=1+alpha; a1=-2*cs; a2=1-alpha;
+  } else if(type==="HP"){
+    b0=(1+cs)/2; b1=-(1+cs); b2=(1+cs)/2;
+    a0=1+alpha; a1=-2*cs; a2=1-alpha;
+  } else if(type==="BP"){
+    b0=alpha; b1=0; b2=-alpha;
+    a0=1+alpha; a1=-2*cs; a2=1-alpha;
+  } else if(type==="NO"){
+    b0=1; b1=-2*cs; b2=1;
+    a0=1+alpha; a1=-2*cs; a2=1-alpha;
+  } else {
+    return null;
+  }
+  return [b0/a0, b1/a0, b2/a0, a1/a0, a2/a0];
+}
+function respDb(filters, preamp, f){
+  var w = 2*Math.PI*f/FS;
+  var z1r = Math.cos(-w), z1i = Math.sin(-w);
+  var z2r = Math.cos(-2*w), z2i = Math.sin(-2*w);
+  var mag = Math.pow(10, preamp/20);
+  for(var i=0;i<filters.length;i++){
+    var fl = filters[i];
+    if(!fl.on) continue;
+    if(fl.type==="BP"||fl.type==="NO"||fl.type==="LP"||fl.type==="HP"||fl.type==="PK"||fl.type==="LS"||fl.type==="HS"||fl.type==="LSC"||fl.type==="HSC"){
+      var c = coeffs(fl.type, fl.fc, fl.q, fl.type==="LP"||fl.type==="HP"||fl.type==="BP"||fl.type==="NO" ? 0 : fl.gain);
+      if(!c) continue;
+      var nr = c[0] + c[1]*z1r + c[2]*z2r;
+      var ni = c[1]*z1i + c[2]*z2i;
+      var dr = 1 + c[3]*z1r + c[4]*z2r;
+      var di = c[3]*z1i + c[4]*z2i;
+      var num2 = nr*nr+ni*ni, den2 = dr*dr+di*di;
+      mag *= Math.sqrt(num2/Math.max(den2,1e-12));
+    }
+  }
+  return 20*Math.log10(Math.max(mag,1e-6));
+}
+
+/* ---------------- bridge push ---------------- */
+var pushTimer = 0;
+function saveLocal(){
+  try { localStorage.setItem("santix_apo", JSON.stringify(S)); } catch(e){}
+}
+function pushNow(msg){
+  saveLocal();
+  var text = buildConfig();
+  if(BR){
+    try {
+      var r = BR.applyConfig(text);
+      setMsg(msg || ("Painel: " + r));
+    } catch(e){ setMsg("erro: " + e); }
+  } else {
+    setMsg(msg || "modo PC (sem ponte) — config salva no navegador");
+  }
+  refreshStatus();
+}
+function pushSoon(msg){ clearTimeout(pushTimer); pushTimer = setTimeout(function(){ pushNow(msg); }, 180); }
+function setMsg(m){ var el=document.getElementById("pcmsg"); if(el) el.textContent = m; }
+
+function refreshStatus(){
+  var st = document.getElementById("st");
+  var c = document.getElementById("conn");
+  if(BR){
+    c.textContent = "SANTIX";
+    c.className = "pill ok";
+    try {
+      var s = String(BR.status() || "");
+      var p = s.split("|");
+      st.textContent = "painel: " + (p[0]==="on"?"LIGADO":"desligado") + " · " + (p[1]||0) + " bandas · preamp " + fmt(p[2],1) + " dB";
+    } catch(e){ st.textContent = "painel conectado"; }
+  } else {
+    c.textContent = "modo PC";
+    c.className = "pill off";
+    st.textContent = S.filters.length + " filtros · preamp " + fmt(S.preamp,1) + " dB (navegador)";
+  }
+}
+
+/* ---------------- UI ---------------- */
+var $ = function(id){ return document.getElementById(id); };
+var els = {
+  cfg: $("cfg"), views: $("views"), cnt: $("cnt"), chips: $("chips"),
+  fType:$("fType"), fFc:$("fFc"), fGain:$("fGain"), fQ:$("fQ"), fOn:$("fOn"),
+  pre:$("pre"), preLbl:$("preLbl"), graph:$("graph"), sw:$("sw"), swlbl:$("swlbl")
+};
+var gctx = els.graph.getContext("2d");
+
+function tab(t){
+  S.tab = t;
+  var tabs = ["pc","eq","pre"];
+  for(var i=0;i<tabs.length;i++){
+    $("t_"+tabs[i]).className = (tabs[i]===t) ? "sel" : "";
+    $("pg_"+tabs[i]).className = "pg" + (tabs[i]===t ? " sel" : "");
+  }
+  if(t==="eq") drawGraph();
+}
+
+function renderViews(){
+  var box = els.views;
+  box.innerHTML = "";
+  els.cnt.textContent = S.filters.length + " filtros";
+  for(var i=0;i<S.filters.length;i++){
+    var f = S.filters[i];
+    var d = document.createElement("div");
+    d.className = "row";
+    d.style.cssText = "background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:4px 6px;cursor:pointer";
+    var onb = document.createElement("input");
+    onb.type = "checkbox"; onb.checked = !!f.on;
+    (function(idx, box){
+      box.addEventListener("change", function(){
+        S.filters[idx].on = box.checked; syncFromState(idx); pushSoon();
+      });
+      d.addEventListener("click", function(ev){
+        if(ev.target===onb) return;
+        S.sel = idx; syncFromState(idx); drawGraph(); renderChips(); tab("eq");
+      });
+    })(i, onb);
+    d.appendChild(onb);
+    var t = document.createElement("span");
+    t.style.cssText = "flex:1;font:11px ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+    t.textContent = (i+1) + ". " + f.type + "  " + fmt(f.fc,0) + " Hz" +
+      ((f.type==="LP"||f.type==="HP"||f.type==="BP"||f.type==="NO") ? "" : "  " + (f.gain>=0?"+":"") + fmt(f.gain,1) + " dB") +
+      "  Q " + fmt(f.q,2);
+    d.appendChild(t);
+    var del = document.createElement("button");
+    del.className = "b warn"; del.textContent = "×"; del.style.padding = "1px 7px";
+    (function(idx){
+      del.addEventListener("click", function(ev){
+        ev.stopPropagation();
+        S.filters.splice(idx,1);
+        if(S.sel>=S.filters.length) S.sel = S.filters.length-1;
+        syncFromState(S.sel); pushSoon(); drawGraph(); renderChips();
+      });
+    })(i);
+    d.appendChild(del);
+    box.appendChild(d);
+  }
+  if(S.filters.length===0){
+    var e = document.createElement("div");
+    e.className = "mini"; e.textContent = "nenhum filtro — adicione na aba EQ ou cole um config.txt";
+    box.appendChild(e);
+  }
+}
+
+function renderChips(){
+  els.chips.innerHTML = "";
+  for(var i=0;i<S.filters.length;i++){
+    var f = S.filters[i];
+    var c = document.createElement("span");
+    c.className = "chip" + (i===S.sel ? " sel" : "") + (f.on ? "" : " off");
+    c.textContent = f.type + " " + fmt(f.fc,0);
+    (function(idx){
+      c.addEventListener("click", function(){ S.sel = idx; syncFromState(idx); drawGraph(); renderChips(); });
+    })(i);
+    els.chips.appendChild(c);
+  }
+  if(!S.filters.length){
+    var none = document.createElement("span"); none.className="chip"; none.textContent="+ filtro";
+    none.addEventListener("click", addBand);
+    els.chips.appendChild(none);
+  }
+}
+
+function syncFromState(sel){
+  // cards/texto
+  var text = buildConfig();
+  if(document.activeElement !== els.cfg) els.cfg.value = text;
+  els.pre.value = clamp(S.preamp,-24,12);
+  els.preLbl.textContent = fmt(S.preamp,1) + " dB";
+  var has = S.filters.length>0 && sel>=0 && sel<S.filters.length;
+  if(sel>=S.filters.length) S.sel = S.filters.length-1;
+  els.fType.disabled = !has; els.fFc.disabled = !has; els.fGain.disabled = !has; els.fQ.disabled = !has;
+  els.fOn.disabled = !has; els.fDel.disabled = !has;
+  if(has){
+    var f = S.filters[S.sel];
+    els.fType.value = f.type;
+    els.fFc.value = Math.round(f.fc);
+    els.fGain.value = fmt(f.gain,1);
+    els.fQ.value = fmt(f.q,2);
+    els.fOn.textContent = f.on ? "ON" : "OFF";
+    els.fOn.className = "b" + (f.on ? " on" : "");
+    var isPass = (f.type==="LP"||f.type==="HP"||f.type==="BP"||f.type==="NO");
+    els.fGain.disabled = isPass;
+  }
+  renderViews();
+  renderChips();
+  refreshStatus();
+}
+
+function addBand(){
+  var f = {on:true, type:"PK", fc:1000, gain:0, q:1.41};
+  if(S.filters.length>=24){ setMsg("limite de 24 bandas"); return; }
+  S.filters.push(f);
+  S.sel = S.filters.length-1;
+  syncFromState(S.sel); tab("eq"); pushSoon();
+}
+
+function drawGraph(){
+  var cv = els.graph, W = cv.width, H = cv.height;
+  var padL = 28, padR = 8, padT = 8, padB = 18;
+  var g = gctx;
+  g.clearRect(0,0,W,H);
+  g.fillStyle = "#0b0d11"; g.fillRect(0,0,W,H);
+  var fmin = 20, fmax = 20000, dbmin = -24, dbmax = 24;
+  function X(f){ return padL + (Math.log(f/fmin)/Math.log(fmax/fmin)) * (W-padL-padR); }
+  function Y(db){ return padT + (1 - (db - dbmin)/(dbmax-dbmin)) * (H-padT-padB); }
+  // grade
+  g.strokeStyle = "#1e2430"; g.lineWidth = 1;
+  g.fillStyle = "#5d6b80"; g.font = "9px system-ui";
+  var freqs = [20,50,100,200,500,1000,2000,5000,10000,20000];
+  for(var i=0;i<freqs.length;i++){
+    var x = X(freqs[i]);
+    g.beginPath(); g.moveTo(x,padT); g.lineTo(x,H-padB); g.stroke();
+    var lbl = freqs[i]>=1000 ? (freqs[i]/1000)+"k" : freqs[i];
+    g.fillText(lbl, x-6, H-5);
+  }
+  var dbs = [-24,-12,0,12,24];
+  for(var j=0;j<dbs.length;j++){
+    var y = Y(dbs[j]);
+    g.beginPath(); g.moveTo(padL,y); g.lineTo(W-padR,y); g.stroke();
+    g.fillText((dbs[j]>0?"+":"")+dbs[j], 2, y+3);
+  }
+  // curva
+  g.beginPath();
+  var N = 180;
+  for(var k=0;k<=N;k++){
+    var f = fmin * Math.pow(fmax/fmin, k/N);
+    var db = respDb(S.filters, S.preamp, f);
+    db = clamp(db, dbmin, dbmax);
+    var px = X(f), py = Y(db);
+    if(k===0) g.moveTo(px,py); else g.lineTo(px,py);
+  }
+  g.strokeStyle = "#38bdf8"; g.lineWidth = 2; g.stroke();
+  // preenchimento suave
+  g.lineTo(X(fmax), Y(dbmin)); g.lineTo(X(fmin), Y(dbmin)); g.closePath();
+  g.fillStyle = "rgba(56,189,248,.10)"; g.fill();
+  // pontos (PK/LS/HS)
+  for(var b=0;b<S.filters.length;b++){
+    var fl = S.filters[b];
+    if(!fl.on) continue;
+    var draggable = (fl.type==="PK"||fl.type==="LS"||fl.type==="HS"||fl.type==="LSC"||fl.type==="HSC");
+    var cx = X(clamp(fl.fc,fmin,fmax));
+    var cy = Y(clamp(draggable ? fl.gain : 0, dbmin, dbmax));
+    g.beginPath();
+    g.arc(cx, cy, b===S.sel ? 7 : 5, 0, Math.PI*2);
+    g.fillStyle = b===S.sel ? "#f59e0b" : (draggable ? "#38bdf8" : "#94a3b8");
+    g.fill();
+    if(b===S.sel){ g.strokeStyle="#fff"; g.lineWidth=1.5; g.stroke(); }
+  }
+}
+
+/* ---------------- drag no grafo ---------------- */
+var dragIdx = -1;
+function evPos(ev){
+  var cv = els.graph, r = cv.getBoundingClientRect();
+  return {
+    x: (ev.clientX - r.left) * (cv.width / r.width),
+    y: (ev.clientY - r.top) * (cv.height / r.height)
+  };
+}
+function graphPos(p){
+  var W = els.graph.width, H = els.graph.height, padL=28,padR=8,padT=8,padB=18;
+  var fmin=20, fmax=20000, dbmin=-24, dbmax=24;
+  var f = fmin * Math.pow(fmax/fmin, clamp((p.x-padL)/(W-padL-padR),0,1));
+  var db = dbmax - clamp((p.y-padT)/(H-padT-padB),0,1)*(dbmax-dbmin);
+  return {f:f, db:db};
+}
+els.graph.addEventListener("pointerdown", function(ev){
+  var p = evPos(ev);
+  var W = els.graph.width, H = els.graph.height, padL=28,padR=8,padT=8,padB=18;
+  function X(f){ return padL + (Math.log(clamp(f,20,20000)/20)/Math.log(20000/20))*(W-padL-padR); }
+  function Y(db){ return padT + (1-(clamp(db,-24,24)+24)/48)*(H-padT-padB); }
+  var best=-1, bd=1e9;
+  for(var i=0;i<S.filters.length;i++){
+    var fl=S.filters[i];
+    if(!fl.on) continue;
+    var d = Math.sqrt(Math.pow(X(fl.fc)-p.x,2)+Math.pow(Y(fl.gain)-p.y,2));
+    if(d<bd){ bd=d; best=i; }
+  }
+  if(best>=0 && bd<28){
+    dragIdx = best; S.sel = best; syncFromState(best);
+    els.graph.setPointerCapture(ev.pointerId);
+    drawGraph();
+  }
+});
+els.graph.addEventListener("pointermove", function(ev){
+  if(dragIdx<0 || dragIdx>=S.filters.length) return;
+  var fl = S.filters[dragIdx];
+  var g = graphPos(evPos(ev));
+  fl.fc = Math.round(clamp(g.f,20,20000));
+  if(fl.type==="PK"||fl.type==="LS"||fl.type==="HS"||fl.type==="LSC"||fl.type==="HSC"){
+    fl.gain = Math.round(clamp(g.db,-24,24)*2)/2;
+  }
+  syncFromState(dragIdx); drawGraph(); pushSoon();
+});
+function endDrag(){ if(dragIdx>=0){ dragIdx=-1; pushNow(); } }
+els.graph.addEventListener("pointerup", endDrag);
+els.graph.addEventListener("pointercancel", endDrag);
+
+/* ---------------- eventos ---------------- */
+els.cfg.addEventListener("input", function(){
+  clearTimeout(els.cfg._t);
+  els.cfg._t = setTimeout(function(){
+    var r = parseConfig(els.cfg.value);
+    S.preamp = r.preamp; S.filters = r.filters;
+    if(S.sel>=S.filters.length) S.sel = S.filters.length-1;
+    syncFromState(S.sel); drawGraph(); pushSoon("texto aplicado");
+  }, 280);
+});
+$("btnParse").addEventListener("click", function(){
+  var r = parseConfig(els.cfg.value);
+  S.preamp = r.preamp; S.filters = r.filters;
+  if(S.sel>=S.filters.length) S.sel = S.filters.length-1;
+  syncFromState(S.sel); drawGraph(); pushNow("texto lido"); tab("eq");
+});
+$("btnApply").addEventListener("click", function(){
+  var r = parseConfig(els.cfg.value);
+  S.preamp = r.preamp; S.filters = r.filters;
+  if(S.sel>=S.filters.length) S.sel = S.filters.length-1;
+  syncFromState(S.sel); drawGraph(); pushNow("aplicado no painel");
+});
+$("btnImport").addEventListener("click", function(){ $("fileIn").click(); });
+$("fileIn").addEventListener("change", function(){
+  var f = this.files && this.files[0]; if(!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){
+    els.cfg.value = String(rd.result||"");
+    var r = parseConfig(els.cfg.value);
+    S.preamp = r.preamp; S.filters = r.filters;
+    if(S.sel>=S.filters.length) S.sel = S.filters.length-1;
+    syncFromState(S.sel); drawGraph(); pushNow("config.txt importado: " + f.name);
+  };
+  rd.readAsText(f);
+  this.value = "";
+});
+$("btnExport").addEventListener("click", function(){
+  var blob = new Blob([buildConfig()], {type:"text/plain"});
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "config.txt";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+});
+$("btnCopy").addEventListener("click", function(){
+  var t = buildConfig();
+  try {
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t); }
+    else { els.cfg.select(); document.execCommand("copy"); }
+    setMsg("config.txt copiado");
+  } catch(e){ setMsg("selecione e copie o texto"); }
+});
+els.sw.addEventListener("click", function(){
+  var on = !els.sw.classList.contains("on");
+  setEnabledUi(on);
+  if(BR){ try { BR.setEnabled(on); } catch(e){} }
+  refreshStatus();
+});
+function setEnabledUi(on){
+  els.sw.className = "sw" + (on ? " on" : "");
+  els.swlbl.textContent = on ? "ON" : "OFF";
+}
+
+els.pre.addEventListener("input", function(){
+  S.preamp = clamp(els.pre.value,-24,12);
+  els.preLbl.textContent = fmt(S.preamp,1) + " dB";
+  drawGraph(); pushSoon();
+});
+
+els.fType.addEventListener("change", function(){
+  if(!S.filters[S.sel]) return;
+  S.filters[S.sel].type = els.fType.value;
+  syncFromState(S.sel); drawGraph(); pushSoon();
+});
+els.fFc.addEventListener("input", function(){
+  if(!S.filters[S.sel]) return;
+  S.filters[S.sel].fc = clamp(els.fFc.value,10,22000);
+  syncFromState(S.sel); drawGraph(); pushSoon();
+});
+els.fGain.addEventListener("input", function(){
+  if(!S.filters[S.sel]) return;
+  S.filters[S.sel].gain = clamp(els.fGain.value,-24,24);
+  syncFromState(S.sel); drawGraph(); pushSoon();
+});
+els.fQ.addEventListener("input", function(){
+  if(!S.filters[S.sel]) return;
+  S.filters[S.sel].q = clamp(els.fQ.value,0.1,30);
+  syncFromState(S.sel); drawGraph(); pushSoon();
+});
+els.fOn.addEventListener("click", function(){
+  if(!S.filters[S.sel]) return;
+  S.filters[S.sel].on = !S.filters[S.sel].on;
+  syncFromState(S.sel); drawGraph(); pushSoon();
+});
+$("fAdd").addEventListener("click", addBand);
+$("fDel").addEventListener("click", function(){
+  if(!S.filters[S.sel]) return;
+  S.filters.splice(S.sel,1);
+  if(S.sel>=S.filters.length) S.sel = S.filters.length-1;
+  syncFromState(S.sel); drawGraph(); pushSoon();
+});
+$("btnClose").addEventListener("click", function(){
+  if(BR && BR.close){ try { BR.close(); } catch(e){} }
+});
+
+var tabBtns = document.querySelectorAll("nav button");
+for(var tb=0; tb<tabBtns.length; tb++){
+  (function(b){ b.addEventListener("click", function(){ tab(b.getAttribute("data-tab")); }); })(tabBtns[tb]);
+}
+
+/* ---------------- presets ---------------- */
+var PRESETS = [
+  {n:"Flat", d:"zera tudo", p:0, f:[]},
+  {n:"KROST", d:"corpo + presença + ar", p:-3, f:[
+    {on:1,type:"LS",fc:120,gain:4,q:0.71},{on:1,type:"PK",fc:3200,gain:3.5,q:1.0},{on:1,type:"HS",fc:8000,gain:2.5,q:0.71}
+  ]},
+  {n:"Voz limpa", d:"voz na frente, sem chiado", p:0, f:[
+    {on:1,type:"HP",fc:80,gain:0,q:0.71},{on:1,type:"PK",fc:250,gain:-2,q:1.2},{on:1,type:"PK",fc:3000,gain:4,q:1.1},{on:1,type:"LP",fc:12000,gain:0,q:0.71}
+  ]},
+  {n:"Grave", d:"bass boost 60 Hz", p:-4, f:[
+    {on:1,type:"LS",fc:70,gain:7,q:0.71},{on:1,type:"PK",fc:140,gain:3,q:1.4},{on:1,type:"HP",fc:35,gain:0,q:0.71}
+  ]},
+  {n:"Cristal", d:"agudo aberto", p:-2, f:[
+    {on:1,type:"HS",fc:7000,gain:5,q:0.71},{on:1,type:"PK",fc:4000,gain:2,q:1.4},{on:1,type:"PK",fc:250,gain:-1.5,q:1.2}
+  ]},
+  {n:"Podcast", d:"voz locutor", p:-1, f:[
+    {on:1,type:"HP",fc:90,gain:0,q:0.71},{on:1,type:"PK",fc:200,gain:-3,q:1.2},{on:1,type:"PK",fc:2500,gain:3,q:1.0},{on:1,type:"PK",fc:5000,gain:2,q:1.2}
+  ]},
+  {n:"Telefone", d:"radio/telefone", p:0, f:[
+    {on:1,type:"HP",fc:300,gain:0,q:0.71},{on:1,type:"LP",fc:3400,gain:0,q:0.71},{on:1,type:"PK",fc:1800,gain:4,q:1.6}
+  ]},
+  {n:"Bass 6", d:"grave forte", p:-5, f:[
+    {on:1,type:"PK",fc:50,gain:6,q:1.4},{on:1,type:"PK",fc:110,gain:4,q:1.4},{on:1,type:"PK",fc:220,gain:2,q:1.4}
+  ]},
+  {n:"Sala", d:"tira o boom da sala", p:0, f:[
+    {on:1,type:"PK",fc:180,gain:-4,q:2.5},{on:1,type:"PK",fc:400,gain:-2,q:2.5}
+  ]},
+  {n:"Equalizador 10", d:"10 faixas gráficas", p:0, f:[
+    {on:1,type:"PK",fc:31,gain:0,q:1.41},{on:1,type:"PK",fc:62,gain:0,q:1.41},{on:1,type:"PK",fc:125,gain:0,q:1.41},
+    {on:1,type:"PK",fc:250,gain:0,q:1.41},{on:1,type:"PK",fc:500,gain:0,q:1.41},{on:1,type:"PK",fc:1000,gain:0,q:1.41},
+    {on:1,type:"PK",fc:2000,gain:0,q:1.41},{on:1,type:"PK",fc:4000,gain:0,q:1.41},{on:1,type:"PK",fc:8000,gain:0,q:1.41},{on:1,type:"PK",fc:16000,gain:0,q:1.41}
+  ]}
+];
+function renderPresets(){
+  var box = $("presets"); box.innerHTML = "";
+  for(var i=0;i<PRESETS.length;i++){
+    var pr = PRESETS[i];
+    var b = document.createElement("button");
+    b.className = "pbtn";
+    b.innerHTML = "<b>" + pr.n + "</b><span>" + pr.d + "</span>";
+    (function(p){
+      b.addEventListener("click", function(){
+        S.preamp = p.p;
+        S.filters = JSON.parse(JSON.stringify(p.f));
+        for(var k=0;k<S.filters.length;k++){ S.filters[k].on = true; if(S.filters[k].q==null) S.filters[k].q = 0.7071; }
+        S.sel = 0;
+        syncFromState(0); drawGraph(); pushNow("preset: " + p.n); tab("eq");
+      });
+    })(pr);
+    box.appendChild(b);
+  }
+}
+
+/* ---------------- boot ---------------- */
+function boot(){
+  var text = "";
+  if(BR){
+    try {
+      text = String(BR.getConfig() || "");
+      var en = false;
+      try { en = !!BR.isEnabled(); } catch(e){}
+      setEnabledUi(en);
+    } catch(e){}
+  }
+  if(!text){
+    try { text = localStorage.getItem("santix_apo_text") || ""; } catch(e){}
+  }
+  if(!text){
+    try {
+      var raw = localStorage.getItem("santix_apo");
+      if(raw){ var o = JSON.parse(raw); S.preamp = o.preamp||0; S.filters = o.filters||[]; }
+    } catch(e){}
+  } else {
+    var r = parseConfig(text);
+    S.preamp = r.preamp; S.filters = r.filters;
+    els.cfg.value = text;
+  }
+  if(!BR){
+    // sem ponte: toggle so visual
+    try {
+      var en2 = localStorage.getItem("santix_apo_en");
+      if(en2==="1") setEnabledUi(true);
+    } catch(e){}
+  }
+  els.sw.addEventListener("click", function(){
+    try { localStorage.setItem("santix_apo_en", els.sw.classList.contains("on")?"1":"0"); } catch(e){}
+  });
+  if(S.sel<0) S.sel = 0;
+  syncFromState(S.sel);
+  renderPresets();
+  drawGraph();
+  refreshStatus();
+  // reenvia o texto atual ao painel para manter os dois lados iguais
+  if(BR && S.filters.length + (S.preamp?1:0) > 0){ pushNow("sincronizado"); }
+}
+boot();
+})();
+</script>
+</body>
+</html>
